@@ -1,0 +1,760 @@
+<Window x:Class="MdReaderApp.MainWindow"
+        xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        xmlns:d="http://schemas.microsoft.com/expression/blend/2008"
+        xmlns:mc="http://schemas.openxmlformats.org/markup-compatibility/2006"
+        xmlns:wv2="clr-namespace:Microsoft.Web.WebView2.Wpf;assembly=Microsoft.Web.WebView2.Wpf"
+        xmlns:local="clr-namespace:MdReaderApp"
+        mc:Ignorable="d"
+        Title="Markdown Reader" Height="750" Width="1150"
+        Icon="app.ico"
+        WindowStartupLocation="CenterScreen"
+        AllowDrop="True"
+        Drop="Window_Drop"
+        DragOver="Window_DragOver"
+        KeyDown="Window_KeyDown"
+        Background="#F3F4F6">
+
+    <Window.Resources>
+        <BooleanToVisibilityConverter x:Key="BoolToVis"/>
+
+        <HierarchicalDataTemplate x:Key="TreeItemTemplate" DataType="{x:Type local:FileTreeNode}" ItemsSource="{Binding Children}">
+            <StackPanel Orientation="Horizontal" Margin="0,2" MouseLeftButtonUp="TreeItem_MouseLeftButtonUp" Background="Transparent">
+                <TextBlock Text="{Binding Icon}" Margin="0,0,6,0" FontSize="13" VerticalAlignment="Center"/>
+                <TextBlock Text="{Binding Name}" VerticalAlignment="Center" FontSize="13" Foreground="#1E293B" TextTrimming="CharacterEllipsis"/>
+            </StackPanel>
+        </HierarchicalDataTemplate>
+
+        <Style x:Key="SidebarTreeItemStyle" TargetType="TreeViewItem">
+            <Setter Property="IsExpanded" Value="{Binding IsExpanded, Mode=TwoWay}"/>
+            <Setter Property="IsSelected" Value="{Binding IsSelected, Mode=TwoWay}"/>
+            <Setter Property="Visibility" Value="{Binding IsVisible, Converter={StaticResource BoolToVis}}"/>
+            <Setter Property="Padding" Value="3,2"/>
+            <Setter Property="Cursor" Value="Hand"/>
+        </Style>
+
+        <!-- Modern Button Style -->
+        <Style x:Key="ToolButton" TargetType="Button">
+            <Setter Property="Background" Value="Transparent"/>
+            <Setter Property="Foreground" Value="#1F2937"/>
+            <Setter Property="BorderThickness" Value="1"/>
+            <Setter Property="BorderBrush" Value="#E5E7EB"/>
+            <Setter Property="Padding" Value="10,6"/>
+            <Setter Property="Margin" Value="2,0"/>
+            <Setter Property="FontSize" Value="13"/>
+            <Setter Property="Cursor" Value="Hand"/>
+            <Setter Property="Template">
+                <Setter.Value>
+                    <ControlTemplate TargetType="Button">
+                        <Border x:Name="border" CornerRadius="6" Background="{TemplateBinding Background}" BorderBrush="{TemplateBinding BorderBrush}" BorderThickness="{TemplateBinding BorderThickness}" Padding="{TemplateBinding Padding}">
+                            <ContentPresenter HorizontalAlignment="Center" VerticalAlignment="Center"/>
+                        </Border>
+                        <ControlTemplate.Triggers>
+                            <Trigger Property="IsMouseOver" Value="True">
+                                <Setter TargetName="border" Property="Background" Value="#E5E7EB"/>
+                                <Setter TargetName="border" Property="BorderBrush" Value="#D1D5DB"/>
+                            </Trigger>
+                            <Trigger Property="IsPressed" Value="True">
+                                <Setter TargetName="border" Property="Background" Value="#D1D5DB"/>
+                            </Trigger>
+                        </ControlTemplate.Triggers>
+                    </ControlTemplate>
+                </Setter.Value>
+            </Setter>
+        </Style>
+
+        <!-- Primary Action Button Style -->
+        <Style x:Key="PrimaryButton" TargetType="Button">
+            <Setter Property="Background" Value="#2563EB"/>
+            <Setter Property="Foreground" Value="#FFFFFF"/>
+            <Setter Property="BorderThickness" Value="0"/>
+            <Setter Property="Padding" Value="14,6"/>
+            <Setter Property="Margin" Value="4,0,0,0"/>
+            <Setter Property="FontSize" Value="13"/>
+            <Setter Property="FontWeight" Value="SemiBold"/>
+            <Setter Property="Cursor" Value="Hand"/>
+            <Setter Property="Template">
+                <Setter.Value>
+                    <ControlTemplate TargetType="Button">
+                        <Border x:Name="border" CornerRadius="6" Background="{TemplateBinding Background}" Padding="{TemplateBinding Padding}">
+                            <ContentPresenter HorizontalAlignment="Center" VerticalAlignment="Center"/>
+                        </Border>
+                        <ControlTemplate.Triggers>
+                            <Trigger Property="IsMouseOver" Value="True">
+                                <Setter TargetName="border" Property="Background" Value="#1D4ED8"/>
+                            </Trigger>
+                            <Trigger Property="IsPressed" Value="True">
+                                <Setter TargetName="border" Property="Background" Value="#1E40AF"/>
+                            </Trigger>
+                        </ControlTemplate.Triggers>
+                    </ControlTemplate>
+                </Setter.Value>
+            </Setter>
+        </Style>
+
+        <!-- Small Icon Button for Lyric Headers -->
+        <Style x:Key="MiniIconButton" TargetType="Button">
+            <Setter Property="Background" Value="Transparent"/>
+            <Setter Property="Foreground" Value="#64748B"/>
+            <Setter Property="BorderThickness" Value="0"/>
+            <Setter Property="Padding" Value="5,2"/>
+            <Setter Property="Margin" Value="2,0,0,0"/>
+            <Setter Property="FontSize" Value="12"/>
+            <Setter Property="Cursor" Value="Hand"/>
+            <Setter Property="Template">
+                <Setter.Value>
+                    <ControlTemplate TargetType="Button">
+                        <Border x:Name="border" CornerRadius="4" Background="{TemplateBinding Background}" Padding="{TemplateBinding Padding}">
+                            <ContentPresenter HorizontalAlignment="Center" VerticalAlignment="Center"/>
+                        </Border>
+                        <ControlTemplate.Triggers>
+                            <Trigger Property="IsMouseOver" Value="True">
+                                <Setter TargetName="border" Property="Background" Value="#E2E8F0"/>
+                            </Trigger>
+                        </ControlTemplate.Triggers>
+                    </ControlTemplate>
+                </Setter.Value>
+            </Setter>
+        </Style>
+
+        <Style x:Key="SidebarItemStyle" TargetType="ListBoxItem">
+            <Setter Property="Padding" Value="10,8"/>
+            <Setter Property="Margin" Value="0,2"/>
+            <Setter Property="Cursor" Value="Hand"/>
+            <Setter Property="FontSize" Value="13"/>
+            <Setter Property="Template">
+                <Setter.Value>
+                    <ControlTemplate TargetType="ListBoxItem">
+                        <Border x:Name="bd" CornerRadius="6" Background="Transparent" Padding="{TemplateBinding Padding}">
+                            <ContentPresenter/>
+                        </Border>
+                        <ControlTemplate.Triggers>
+                            <Trigger Property="IsMouseOver" Value="True">
+                                <Setter TargetName="bd" Property="Background" Value="#E2E8F0"/>
+                            </Trigger>
+                            <Trigger Property="IsSelected" Value="True">
+                                <Setter TargetName="bd" Property="Background" Value="#2563EB"/>
+                                <Setter Property="Foreground" Value="White"/>
+                            </Trigger>
+                        </ControlTemplate.Triggers>
+                    </ControlTemplate>
+                </Setter.Value>
+            </Setter>
+        </Style>
+    </Window.Resources>
+
+    <Grid>
+        <Grid.RowDefinitions>
+            <!-- Top Toolbar -->
+            <RowDefinition Height="Auto"/>
+            <!-- Main Content Area -->
+            <RowDefinition Height="*"/>
+            <!-- Bottom Status Bar -->
+            <RowDefinition Height="Auto"/>
+        </Grid.RowDefinitions>
+
+        <!-- Top Toolbar -->
+        <Border Grid.Row="0" Background="#FFFFFF" BorderBrush="#E5E7EB" BorderThickness="0,0,0,1" Padding="12,8">
+            <DockPanel LastChildFill="False">
+                <!-- Left Buttons -->
+                <StackPanel Orientation="Horizontal" DockPanel.Dock="Left">
+                    <Button Style="{StaticResource ToolButton}" Click="BtnOpenFile_Click" ToolTip="Mở file Markdown đơn lẻ (Ctrl+O)">
+                        <StackPanel Orientation="Horizontal">
+                            <TextBlock Text="📂" Margin="0,0,6,0"/>
+                            <TextBlock Text="Mở file .md" FontWeight="SemiBold"/>
+                        </StackPanel>
+                    </Button>
+
+                    <Button Style="{StaticResource ToolButton}" Click="BtnOpenFolder_Click" ToolTip="Mở thư mục chứa nhiều bài học Markdown (Ctrl+Shift+O)">
+                        <StackPanel Orientation="Horizontal">
+                            <TextBlock Text="📁" Margin="0,0,6,0"/>
+                            <TextBlock Text="Mở thư mục"/>
+                        </StackPanel>
+                    </Button>
+
+                    <!-- Recent Folders Dropdown Button -->
+                    <Button x:Name="btnRecentFolders" Style="{StaticResource ToolButton}" Click="BtnRecentFolders_Click" ToolTip="Danh sách các thư mục bài học đã từng mở">
+                        <StackPanel Orientation="Horizontal">
+                            <TextBlock Text="🕒" Margin="0,0,6,0"/>
+                            <TextBlock Text="Gần đây ▾"/>
+                        </StackPanel>
+                        <Button.ContextMenu>
+                            <ContextMenu x:Name="menuRecentFolders" FontSize="13"/>
+                        </Button.ContextMenu>
+                    </Button>
+
+                    <Separator Width="1" Background="#E5E7EB" Margin="6,2"/>
+
+                    <Button Style="{StaticResource ToolButton}" Click="BtnReload_Click" ToolTip="Tải lại nội dung (F5)">
+                        <StackPanel Orientation="Horizontal">
+                            <TextBlock Text="🔄" Margin="0,0,6,0"/>
+                            <TextBlock Text="Tải lại"/>
+                        </StackPanel>
+                    </Button>
+
+                    <!-- History Button (Exact place requested) -->
+                    <Button x:Name="btnHistory" Style="{StaticResource ToolButton}" Click="BtnHistory_Click" ToolTip="Xem danh sách các thư mục đã từng mở (History)">
+                        <StackPanel Orientation="Horizontal">
+                            <TextBlock Text="📜" Margin="0,0,6,0"/>
+                            <TextBlock Text="Lịch sử"/>
+                        </StackPanel>
+                    </Button>
+
+                    <Separator Width="1" Background="#E5E7EB" Margin="6,2"/>
+
+                    <!-- Lyric Display Mode Toggle Button -->
+                    <Button x:Name="btnLyricMode" Style="{StaticResource ToolButton}" Click="BtnLyricMode_Click" ToolTip="Chuyển sang chế độ hiển thị Lyric 3 khung (Chinese/English | Translate | Vietnamese)">
+                        <StackPanel Orientation="Horizontal">
+                            <TextBlock Text="🎵" Margin="0,0,6,0"/>
+                            <TextBlock x:Name="txtLyricModeBtn" Text="Lyric" FontWeight="SemiBold"/>
+                        </StackPanel>
+                    </Button>
+                </StackPanel>
+
+                <!-- Right Buttons -->
+                <StackPanel Orientation="Horizontal" DockPanel.Dock="Right">
+                    <Button x:Name="btnThemeToggle" Style="{StaticResource ToolButton}" Click="BtnToggleTheme_Click" ToolTip="Chuyển đổi giao diện Sáng / Tối">
+                        <StackPanel Orientation="Horizontal">
+                            <TextBlock x:Name="txtThemeIcon" Text="🌙" Margin="0,0,6,0"/>
+                            <TextBlock x:Name="txtThemeName" Text="Tối"/>
+                        </StackPanel>
+                    </Button>
+
+                    <Separator Width="1" Background="#E5E7EB" Margin="6,2"/>
+
+                    <Button Style="{StaticResource ToolButton}" Click="BtnZoomOut_Click" ToolTip="Thu nhỏ font chữ">
+                        <TextBlock Text="➖" FontSize="11"/>
+                    </Button>
+
+                    <Button x:Name="btnZoomReset" Style="{StaticResource ToolButton}" Click="BtnZoomReset_Click" ToolTip="Đặt lại zoom về 100%">
+                        <TextBlock x:Name="txtZoomLevel" Text="100%" FontSize="12"/>
+                    </Button>
+
+                    <Button Style="{StaticResource ToolButton}" Click="BtnZoomIn_Click" ToolTip="Phóng to font chữ">
+                        <TextBlock Text="➕" FontSize="11"/>
+                    </Button>
+
+                    <Separator Width="1" Background="#E5E7EB" Margin="6,2"/>
+
+                    <Button Style="{StaticResource ToolButton}" Click="BtnPrint_Click" ToolTip="In hoặc Lưu sang PDF (Ctrl+P)">
+                        <StackPanel Orientation="Horizontal">
+                            <TextBlock Text="🖨️" Margin="0,0,6,0"/>
+                            <TextBlock Text="In / PDF"/>
+                        </StackPanel>
+                    </Button>
+
+                    <Button x:Name="btnToggleRaw" Style="{StaticResource ToolButton}" Click="BtnToggleRaw_Click" ToolTip="Xem mã nguồn Markdown gốc">
+                        <StackPanel Orientation="Horizontal">
+                            <TextBlock Text="📝" Margin="0,0,6,0"/>
+                            <TextBlock x:Name="txtRawBtn" Text="Xem Raw"/>
+                        </StackPanel>
+                    </Button>
+                </StackPanel>
+            </DockPanel>
+        </Border>
+
+        <!-- Main Area: Splitter between Sidebar & Content -->
+        <Grid Grid.Row="1">
+            <Grid.ColumnDefinitions>
+                <!-- Sidebar Column -->
+                <ColumnDefinition x:Name="colSidebar" Width="280" MinWidth="180" MaxWidth="500"/>
+                <!-- Splitter Column -->
+                <ColumnDefinition x:Name="colSplitter" Width="Auto"/>
+                <!-- WebView2 Content Column -->
+                <ColumnDefinition Width="*"/>
+            </Grid.ColumnDefinitions>
+
+            <!-- Sidebar: File List & Search / History -->
+            <Border Grid.Column="0" Background="#F8FAFC" BorderBrush="#E2E8F0" BorderThickness="0,0,1,0">
+                <Grid Margin="12">
+                    <Grid.RowDefinitions>
+                        <!-- Top Switcher Tab -->
+                        <RowDefinition Height="Auto"/>
+                        <!-- Main Panel (Lessons or History) -->
+                        <RowDefinition Height="*"/>
+                    </Grid.RowDefinitions>
+
+                    <!-- Tab Switcher: Bài học vs Lịch sử vs Lyric -->
+                    <Border Grid.Row="0" Background="#E2E8F0" CornerRadius="6" Padding="3" Margin="0,0,0,10">
+                        <Grid>
+                            <Grid.ColumnDefinitions>
+                                <ColumnDefinition Width="*"/>
+                                <ColumnDefinition Width="*"/>
+                                <ColumnDefinition Width="*"/>
+                            </Grid.ColumnDefinitions>
+                            <Button x:Name="tabBtnLessons" Grid.Column="0" Content="📑 Bài" Click="TabBtnLessons_Click"
+                                    Background="#FFFFFF" Foreground="#1E293B" FontWeight="SemiBold" FontSize="12" BorderThickness="0"
+                                    Padding="4,5" Cursor="Hand" ToolTip="Danh sách cây thư mục bài học Markdown">
+                                <Button.Resources>
+                                    <Style TargetType="Border">
+                                        <Setter Property="CornerRadius" Value="4"/>
+                                    </Style>
+                                </Button.Resources>
+                            </Button>
+                            <Button x:Name="tabBtnHistory" Grid.Column="1" Content="📜 Thư mục" Click="TabBtnHistory_Click"
+                                    Background="Transparent" Foreground="#64748B" FontWeight="Normal" FontSize="12" BorderThickness="0"
+                                    Padding="4,5" Cursor="Hand" ToolTip="Lịch sử các thư mục Markdown đã mở">
+                                <Button.Resources>
+                                    <Style TargetType="Border">
+                                        <Setter Property="CornerRadius" Value="4"/>
+                                    </Style>
+                                </Button.Resources>
+                            </Button>
+                            <Button x:Name="tabBtnLyrics" Grid.Column="2" Content="🎵 Lyric" Click="TabBtnLyrics_Click"
+                                    Background="Transparent" Foreground="#64748B" FontWeight="Normal" FontSize="12" BorderThickness="0"
+                                    Padding="4,5" Cursor="Hand" ToolTip="Lịch sử các tài liệu Lyric đã lưu">
+                                <Button.Resources>
+                                    <Style TargetType="Border">
+                                        <Setter Property="CornerRadius" Value="4"/>
+                                    </Style>
+                                </Button.Resources>
+                            </Button>
+                        </Grid>
+                    </Border>
+
+                    <!-- VIEW 1: LESSONS LIST (TREE EXPLORER) -->
+                    <Grid x:Name="viewLessons" Grid.Row="1">
+                        <Grid.RowDefinitions>
+                            <RowDefinition Height="Auto"/>
+                            <RowDefinition Height="Auto"/>
+                            <RowDefinition Height="*"/>
+                        </Grid.RowDefinitions>
+
+                        <DockPanel Grid.Row="0" Margin="2,0,0,8" LastChildFill="True">
+                            <StackPanel Orientation="Horizontal" DockPanel.Dock="Right">
+                                <Button Content="🔄" Click="BtnRefreshTree_Click" Style="{StaticResource ToolButton}" Padding="4,1" Margin="1,0" ToolTip="Làm mới cây thư mục (quét lại file/folder mới)" FontSize="11"/>
+                                <Button Content="➕" Click="BtnExpandAll_Click" Style="{StaticResource ToolButton}" Padding="4,1" Margin="1,0" ToolTip="Mở rộng tất cả thư mục" FontSize="11"/>
+                                <Button Content="➖" Click="BtnCollapseAll_Click" Style="{StaticResource ToolButton}" Padding="4,1" Margin="1,0" ToolTip="Thu gọn tất cả thư mục" FontSize="11"/>
+                            </StackPanel>
+                            <DockPanel VerticalAlignment="Center">
+                                <TextBlock Text="📁" Margin="0,0,4,0" FontSize="13" Foreground="#2563EB"/>
+                                <TextBlock x:Name="lblCurrentFolderName" Text="CHƯA MỞ THƯ MỤC" FontWeight="Bold" FontSize="12" Foreground="#475569" TextTrimming="CharacterEllipsis" MaxWidth="135"/>
+                            </DockPanel>
+                        </DockPanel>
+
+                        <!-- Search Filter Box -->
+                        <Border Grid.Row="1" Background="#FFFFFF" BorderBrush="#CBD5E1" BorderThickness="1" CornerRadius="6" Padding="8,4" Margin="0,0,0,10">
+                            <Grid>
+                                <Grid.ColumnDefinitions>
+                                    <ColumnDefinition Width="Auto"/>
+                                    <ColumnDefinition Width="*"/>
+                                    <ColumnDefinition Width="Auto"/>
+                                </Grid.ColumnDefinitions>
+                                <TextBlock Grid.Column="0" Text="🔍" VerticalAlignment="Center" Margin="0,0,6,0" Foreground="#94A3B8"/>
+                                <TextBox x:Name="txtSearch" Grid.Column="1" BorderThickness="0" Background="Transparent" 
+                                         VerticalAlignment="Center" FontSize="13" TextChanged="TxtSearch_TextChanged">
+                                </TextBox>
+                                <Button Grid.Column="2" Content="✕" Visibility="Collapsed" x:Name="btnClearSearch" Click="BtnClearSearch_Click"
+                                        Background="Transparent" BorderThickness="0" Foreground="#94A3B8" Cursor="Hand" Padding="2"/>
+                            </Grid>
+                        </Border>
+
+                        <!-- TreeView: Cây thư mục giống Web / GitHub -->
+                        <TreeView Grid.Row="2" x:Name="treeFiles" Background="Transparent" BorderThickness="0" 
+                                  ItemTemplate="{StaticResource TreeItemTemplate}"
+                                  ItemContainerStyle="{StaticResource SidebarTreeItemStyle}"
+                                  SelectedItemChanged="TreeFiles_SelectedItemChanged">
+                        </TreeView>
+                    </Grid>
+
+                    <!-- VIEW 2: HISTORY FOLDERS LIST -->
+                    <Grid x:Name="viewHistory" Grid.Row="1" Visibility="Collapsed">
+                        <Grid.RowDefinitions>
+                            <RowDefinition Height="Auto"/>
+                            <RowDefinition Height="*"/>
+                            <RowDefinition Height="Auto"/>
+                        </Grid.RowDefinitions>
+
+                        <!-- History Header -->
+                        <DockPanel Grid.Row="0" Margin="2,0,0,8">
+                            <TextBlock Text="THƯ MỤC ĐÃ TỪNG MỞ" FontWeight="Bold" FontSize="12" Foreground="#475569" VerticalAlignment="Center" DockPanel.Dock="Left"/>
+                            <Button Content="🗑️ Xóa hết" Click="BtnClearAllHistory_Click" Background="Transparent" BorderThickness="0" Foreground="#DC2626" FontSize="11" Cursor="Hand" DockPanel.Dock="Right" ToolTip="Xóa toàn bộ lịch sử thư mục"/>
+                        </DockPanel>
+
+                        <!-- History ListBox -->
+                        <ListBox Grid.Row="1" x:Name="lstHistoryFolders" Background="Transparent" BorderThickness="0"
+                                 SelectionChanged="LstHistoryFolders_SelectionChanged">
+                            <ListBox.ItemContainerStyle>
+                                <Style TargetType="ListBoxItem">
+                                    <Setter Property="Padding" Value="0"/>
+                                    <Setter Property="Margin" Value="0,3"/>
+                                    <Setter Property="Cursor" Value="Hand"/>
+                                    <Setter Property="Template">
+                                        <Setter.Value>
+                                            <ControlTemplate TargetType="ListBoxItem">
+                                                <Border x:Name="itemBorder" CornerRadius="6" Background="#FFFFFF" BorderBrush="#E2E8F0" BorderThickness="1" Padding="8,6">
+                                                    <ContentPresenter/>
+                                                </Border>
+                                                <ControlTemplate.Triggers>
+                                                    <Trigger Property="IsMouseOver" Value="True">
+                                                        <Setter TargetName="itemBorder" Property="Background" Value="#EFF6FF"/>
+                                                        <Setter TargetName="itemBorder" Property="BorderBrush" Value="#93C5FD"/>
+                                                    </Trigger>
+                                                    <Trigger Property="IsSelected" Value="True">
+                                                        <Setter TargetName="itemBorder" Property="Background" Value="#DBEAFE"/>
+                                                        <Setter TargetName="itemBorder" Property="BorderBrush" Value="#3B82F6"/>
+                                                    </Trigger>
+                                                </ControlTemplate.Triggers>
+                                            </ControlTemplate>
+                                        </Setter.Value>
+                                    </Setter>
+                                </Style>
+                            </ListBox.ItemContainerStyle>
+                            <ListBox.ItemTemplate>
+                                <DataTemplate>
+                                    <DockPanel LastChildFill="True">
+                                        <!-- Delete this item button -->
+                                        <Button DockPanel.Dock="Right" Content="✕" Click="BtnRemoveHistoryItem_Click" Tag="{Binding FullPath}"
+                                                Background="Transparent" BorderThickness="0" Foreground="#94A3B8"
+                                                FontSize="11" Padding="4,2" Margin="4,0,0,0" ToolTip="Xóa khỏi lịch sử" Cursor="Hand"/>
+                                        <StackPanel Orientation="Vertical">
+                                            <StackPanel Orientation="Horizontal">
+                                                <TextBlock Text="📁" Margin="0,0,6,0" FontSize="13"/>
+                                                <TextBlock Text="{Binding Name}" FontWeight="SemiBold" FontSize="13" Foreground="#1E293B" TextTrimming="CharacterEllipsis" MaxWidth="190"/>
+                                            </StackPanel>
+                                            <TextBlock Text="{Binding FullPath}" FontSize="11" Foreground="#64748B" TextTrimming="CharacterEllipsis" Margin="20,2,0,0" MaxWidth="210" ToolTip="{Binding FullPath}"/>
+                                        </StackPanel>
+                                    </DockPanel>
+                                </DataTemplate>
+                            </ListBox.ItemTemplate>
+                        </ListBox>
+
+                        <!-- Bottom Return Button -->
+                        <Button Grid.Row="2" Click="TabBtnLessons_Click" Margin="0,10,0,0" Style="{StaticResource ToolButton}" HorizontalAlignment="Stretch">
+                            <StackPanel Orientation="Horizontal" HorizontalAlignment="Center">
+                                <TextBlock Text="⬅" Margin="0,0,6,0"/>
+                                <TextBlock Text="Quay lại danh sách bài"/>
+                            </StackPanel>
+                        </Button>
+                    </Grid>
+
+                    <!-- VIEW 3: SAVED LYRIC DOCUMENTS HISTORY LIST -->
+                    <Grid x:Name="viewLyricHistory" Grid.Row="1" Visibility="Collapsed">
+                        <Grid.RowDefinitions>
+                            <RowDefinition Height="Auto"/>
+                            <RowDefinition Height="Auto"/>
+                            <RowDefinition Height="*"/>
+                            <RowDefinition Height="Auto"/>
+                        </Grid.RowDefinitions>
+
+                        <!-- Lyric History Header -->
+                        <DockPanel Grid.Row="0" Margin="2,0,0,8">
+                            <StackPanel Orientation="Horizontal" DockPanel.Dock="Right" VerticalAlignment="Center">
+                                <Button Content="📂" Click="BtnOpenLyricFolder_Click" Background="Transparent" BorderThickness="0" Foreground="#475569" FontSize="12.5" Padding="4,1" Margin="0,0,4,0" Cursor="Hand" ToolTip="Mở thư mục lưu các file Lyric"/>
+                                <Button Content="➕ Mới" Click="BtnLyricNew_Click" Background="Transparent" BorderThickness="0" Foreground="#2563EB" FontWeight="SemiBold" FontSize="12" Cursor="Hand" ToolTip="Tạo tài liệu Lyric mới"/>
+                            </StackPanel>
+                            <TextBlock x:Name="lblLyricHistoryHeader" Text="LỊCH SỬ LYRIC (0)" FontWeight="Bold" FontSize="12" Foreground="#475569" VerticalAlignment="Center"/>
+                        </DockPanel>
+
+                        <!-- Lyric Search Filter Box -->
+                        <Border Grid.Row="1" Background="#FFFFFF" BorderBrush="#CBD5E1" BorderThickness="1" CornerRadius="6" Padding="8,4" Margin="0,0,0,10">
+                            <Grid>
+                                <Grid.ColumnDefinitions>
+                                    <ColumnDefinition Width="Auto"/>
+                                    <ColumnDefinition Width="*"/>
+                                    <ColumnDefinition Width="Auto"/>
+                                </Grid.ColumnDefinitions>
+                                <TextBlock Grid.Column="0" Text="🔍" VerticalAlignment="Center" Margin="0,0,6,0" Foreground="#94A3B8"/>
+                                <TextBox x:Name="txtLyricSearch" Grid.Column="1" BorderThickness="0" Background="Transparent"
+                                         VerticalAlignment="Center" FontSize="13" TextChanged="TxtLyricSearch_TextChanged"/>
+                                <Button Grid.Column="2" Content="✕" Visibility="Collapsed" x:Name="btnClearLyricSearch" Click="BtnClearLyricSearch_Click"
+                                        Background="Transparent" BorderThickness="0" Foreground="#94A3B8" Cursor="Hand" Padding="2"/>
+                            </Grid>
+                        </Border>
+
+                        <!-- Saved Lyric Documents ListBox -->
+                        <Grid Grid.Row="2">
+                            <ListBox x:Name="lstLyricHistory" Background="Transparent" BorderThickness="0"
+                                     ScrollViewer.HorizontalScrollBarVisibility="Disabled"
+                                     SelectionChanged="LstLyricHistory_SelectionChanged">
+                                <ListBox.ItemContainerStyle>
+                                    <Style TargetType="ListBoxItem">
+                                        <Setter Property="Padding" Value="0"/>
+                                        <Setter Property="Margin" Value="0,3"/>
+                                        <Setter Property="HorizontalContentAlignment" Value="Stretch"/>
+                                        <Setter Property="Cursor" Value="Hand"/>
+                                        <Setter Property="Template">
+                                            <Setter.Value>
+                                                <ControlTemplate TargetType="ListBoxItem">
+                                                    <Border x:Name="itemBorder" CornerRadius="6" Background="#FFFFFF" BorderBrush="#E2E8F0" BorderThickness="1" Padding="9,7">
+                                                        <ContentPresenter/>
+                                                    </Border>
+                                                    <ControlTemplate.Triggers>
+                                                        <Trigger Property="IsMouseOver" Value="True">
+                                                            <Setter TargetName="itemBorder" Property="Background" Value="#EFF6FF"/>
+                                                            <Setter TargetName="itemBorder" Property="BorderBrush" Value="#93C5FD"/>
+                                                        </Trigger>
+                                                        <Trigger Property="IsSelected" Value="True">
+                                                            <Setter TargetName="itemBorder" Property="Background" Value="#DBEAFE"/>
+                                                            <Setter TargetName="itemBorder" Property="BorderBrush" Value="#3B82F6"/>
+                                                        </Trigger>
+                                                    </ControlTemplate.Triggers>
+                                                </ControlTemplate>
+                                            </Setter.Value>
+                                        </Setter>
+                                    </Style>
+                                </ListBox.ItemContainerStyle>
+                                <ListBox.ItemTemplate>
+                                    <DataTemplate>
+                                        <DockPanel LastChildFill="True">
+                                            <StackPanel DockPanel.Dock="Right" Orientation="Horizontal" VerticalAlignment="Top" Margin="4,0,0,0">
+                                                <Button Content="✏️" Click="BtnRenameLyricItem_Click" Tag="{Binding Id}"
+                                                        Background="Transparent" BorderThickness="0" Foreground="#64748B"
+                                                        FontSize="11" Padding="3,1" ToolTip="Đổi tên" Cursor="Hand"/>
+                                                <Button Content="✕" Click="BtnDeleteLyricItem_Click" Tag="{Binding Id}"
+                                                        Background="Transparent" BorderThickness="0" Foreground="#94A3B8"
+                                                        FontSize="11" Padding="4,1" ToolTip="Xóa tài liệu" Cursor="Hand"/>
+                                            </StackPanel>
+                                            <StackPanel Orientation="Vertical">
+                                                <StackPanel Orientation="Horizontal">
+                                                    <TextBlock Text="🎵" Margin="0,0,5,0" FontSize="12.5" VerticalAlignment="Center"/>
+                                                    <TextBlock Text="{Binding Title}" FontWeight="SemiBold" FontSize="13" Foreground="#1E293B" TextTrimming="CharacterEllipsis" ToolTip="{Binding Title}"/>
+                                                </StackPanel>
+                                                <TextBlock Text="{Binding PreviewText}" FontSize="11.5" Foreground="#64748B" TextTrimming="CharacterEllipsis" Margin="18,2,0,0"/>
+                                                <TextBlock Text="{Binding UpdatedAtDisplay}" FontSize="10.5" Foreground="#94A3B8" Margin="18,2,0,0"/>
+                                            </StackPanel>
+                                        </DockPanel>
+                                    </DataTemplate>
+                                </ListBox.ItemTemplate>
+                            </ListBox>
+
+                            <TextBlock x:Name="lblLyricHistoryEmpty"
+                                       Text="Chưa có tài liệu Lyric nào được lưu.&#x0a;Nhập lyric và bấm 💾 Lưu để thêm vào danh sách lịch sử."
+                                       TextWrapping="Wrap" TextAlignment="Center"
+                                       FontSize="12.5" Foreground="#94A3B8"
+                                       VerticalAlignment="Center" Margin="12"
+                                       Visibility="Collapsed"/>
+                        </Grid>
+
+                        <!-- Bottom Return to Markdown Button -->
+                        <Button Grid.Row="3" Click="BtnExitLyricMode_Click" Margin="0,10,0,0" Style="{StaticResource ToolButton}" HorizontalAlignment="Stretch">
+                            <StackPanel Orientation="Horizontal" HorizontalAlignment="Center">
+                                <TextBlock Text="📖" Margin="0,0,6,0"/>
+                                <TextBlock Text="Quay lại đọc Markdown"/>
+                            </StackPanel>
+                        </Button>
+                    </Grid>
+                </Grid>
+            </Border>
+
+            <!-- GridSplitter between Sidebar and Viewer -->
+            <GridSplitter x:Name="gridSplitter" Grid.Column="1" Width="4" HorizontalAlignment="Center" VerticalAlignment="Stretch" Background="#E2E8F0" Cursor="SizeWE"/>
+
+            <!-- Main Content: WebView2, Raw Text Box, & 3-Column Lyric Display -->
+            <Grid Grid.Column="2" Background="#FFFFFF">
+                <wv2:WebView2 x:Name="webView" HorizontalAlignment="Stretch" VerticalAlignment="Stretch" />
+
+                <!-- Raw Markdown Text Box (Hidden by default) -->
+                <TextBox x:Name="txtRawMarkdown" Visibility="Collapsed" 
+                         AcceptsReturn="True" AcceptsTab="True" IsReadOnly="True"
+                         TextWrapping="Wrap" VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Auto"
+                         FontFamily="Consolas, Courier New, monospace" FontSize="14"
+                         Padding="24" Background="#1E1E1E" Foreground="#D4D4D4" BorderThickness="0"/>
+
+                <!-- Lyric Display Panel (3 Horizontal Parallel Columns, Hidden by default) -->
+                <Grid x:Name="lyricViewPanel" Visibility="Collapsed" Background="#F8FAFC">
+                    <Grid.RowDefinitions>
+                        <RowDefinition Height="Auto"/>
+                        <RowDefinition Height="*"/>
+                    </Grid.RowDefinitions>
+
+                    <!-- Lyric Action Header Bar -->
+                    <Border x:Name="lyricHeaderBar" Grid.Row="0" Background="#FFFFFF" BorderBrush="#E2E8F0" BorderThickness="0,0,0,1" Padding="12,8">
+                        <DockPanel LastChildFill="True">
+                            <!-- Right: Sync Scroll, New, Save As, Save (docked first so buttons never clip) -->
+                            <StackPanel Orientation="Horizontal" DockPanel.Dock="Right" VerticalAlignment="Center" Margin="8,0,0,0">
+                                <CheckBox x:Name="chkSyncScroll" Content="🔗 Cuộn đồng bộ" IsChecked="False"
+                                          VerticalAlignment="Center" Margin="0,0,10,0" FontSize="12.5" Foreground="#475569"
+                                          Cursor="Hand" ToolTip="Bật nếu muốn cuộn 1 khung sẽ tự động cuộn đồng bộ 2 khung còn lại (mặc định cuộn độc lập)"/>
+
+                                <Button x:Name="btnLyricNew" Style="{StaticResource ToolButton}" Padding="8,5" Click="BtnLyricNew_Click" ToolTip="Tạo tài liệu Lyric mới">
+                                    <StackPanel Orientation="Horizontal">
+                                        <TextBlock Text="➕" Margin="0,0,4,0"/>
+                                        <TextBlock Text="Tạo mới"/>
+                                    </StackPanel>
+                                </Button>
+
+                                <Button x:Name="btnLyricSaveAs" Style="{StaticResource ToolButton}" Padding="8,5" Click="BtnLyricSaveAs_Click" ToolTip="Lưu thành tài liệu mới với tên khác">
+                                    <StackPanel Orientation="Horizontal">
+                                        <TextBlock Text="📝" Margin="0,0,4,0"/>
+                                        <TextBlock Text="Lưu tên mới"/>
+                                    </StackPanel>
+                                </Button>
+
+                                <Button x:Name="btnLyricSave" Style="{StaticResource PrimaryButton}" Padding="12,5" Click="BtnLyricSave_Click" ToolTip="Lưu tài liệu Lyric (Ctrl+S)">
+                                    <StackPanel Orientation="Horizontal">
+                                        <TextBlock Text="💾" Margin="0,0,5,0"/>
+                                        <TextBlock Text="Lưu"/>
+                                    </StackPanel>
+                                </Button>
+                            </StackPanel>
+
+                            <!-- Left: Document Title & Unsaved Indicator -->
+                            <DockPanel VerticalAlignment="Center" LastChildFill="True">
+                                <TextBlock DockPanel.Dock="Left" Text="🎵" FontSize="16" VerticalAlignment="Center" Margin="0,0,6,0"/>
+                                <Border x:Name="badgeLyricUnsaved" DockPanel.Dock="Right" Background="#FEF3C7" BorderBrush="#F59E0B" BorderThickness="1" CornerRadius="10" Padding="7,1" Margin="8,0,0,0" VerticalAlignment="Center" Visibility="Collapsed">
+                                    <TextBlock Text="Chưa lưu" FontSize="11" Foreground="#B45309" FontWeight="SemiBold"/>
+                                </Border>
+                                <TextBlock x:Name="lblLyricDocTitle" Text="Tài liệu Lyric mới" FontSize="15" FontWeight="SemiBold" Foreground="#0F172A" VerticalAlignment="Center" TextTrimming="CharacterEllipsis"/>
+                            </DockPanel>
+                        </DockPanel>
+                    </Border>
+
+                    <!-- 3 Parallel Columns: Chinese/English | Translate | Vietnamese -->
+                    <Grid Grid.Row="1" Margin="10">
+                        <Grid.ColumnDefinitions>
+                            <ColumnDefinition Width="*" MinWidth="160"/>
+                            <ColumnDefinition Width="Auto"/>
+                            <ColumnDefinition Width="*" MinWidth="160"/>
+                            <ColumnDefinition Width="Auto"/>
+                            <ColumnDefinition Width="*" MinWidth="160"/>
+                        </Grid.ColumnDefinitions>
+
+                        <!-- Column 1: Lyric Chinese / English -->
+                        <Border x:Name="borderLyricCol1" Grid.Column="0" Background="#FFFFFF" BorderBrush="#E2E8F0" BorderThickness="1" CornerRadius="8">
+                            <Grid>
+                                <Grid.RowDefinitions>
+                                    <RowDefinition Height="Auto"/>
+                                    <RowDefinition Height="*"/>
+                                </Grid.RowDefinitions>
+                                <Border x:Name="headerLyricCol1" Grid.Row="0" Background="#EFF6FF" BorderBrush="#DBEAFE" BorderThickness="0,0,0,1" CornerRadius="7,7,0,0" Padding="12,8">
+                                    <DockPanel>
+                                        <StackPanel Orientation="Horizontal" DockPanel.Dock="Right" VerticalAlignment="Center">
+                                            <TextBlock x:Name="lblOriginalLines" Text="0 dòng" FontSize="11.5" Foreground="#64748B" VerticalAlignment="Center" Margin="0,0,6,0"/>
+                                            <Button Style="{StaticResource MiniIconButton}" Content="📋" Click="BtnCopyOriginal_Click" ToolTip="Sao chép khung này"/>
+                                            <Button Style="{StaticResource MiniIconButton}" Content="🗑️" Click="BtnClearOriginal_Click" ToolTip="Xóa nội dung khung này"/>
+                                        </StackPanel>
+                                        <StackPanel Orientation="Horizontal" VerticalAlignment="Center">
+                                            <Border Width="4" Height="16" CornerRadius="2" Background="#2563EB" Margin="0,0,8,0"/>
+                                            <TextBlock x:Name="lblHeaderCol1" Text="Lyric Chinese / English" FontWeight="SemiBold" FontSize="13" Foreground="#1E3A8A"/>
+                                        </StackPanel>
+                                    </DockPanel>
+                                </Border>
+                                <Grid Grid.Row="1">
+                                    <TextBox x:Name="txtLyricOriginal"
+                                             AcceptsReturn="True" AcceptsTab="True"
+                                             TextWrapping="Wrap"
+                                             VerticalScrollBarVisibility="Auto"
+                                             HorizontalScrollBarVisibility="Disabled"
+                                             BorderThickness="0"
+                                             Background="Transparent"
+                                             Foreground="#0F172A"
+                                             FontFamily="Segoe UI, Microsoft YaHei, PingFang SC, sans-serif"
+                                             FontSize="15"
+                                             Padding="14,12"
+                                             TextChanged="LyricTextBox_TextChanged"
+                                             ScrollViewer.ScrollChanged="LyricTextBox_ScrollChanged"/>
+                                    <TextBlock x:Name="placeholderOriginal"
+                                               Text="Dán hoặc nhập lyric Chinese / English tại đây..."
+                                               Foreground="#94A3B8" FontSize="14" FontStyle="Italic"
+                                               Margin="16,13,16,0" IsHitTestVisible="False" TextWrapping="Wrap"/>
+                                </Grid>
+                            </Grid>
+                        </Border>
+
+                        <!-- Splitter 1 -->
+                        <GridSplitter x:Name="lyricSplitter1" Grid.Column="1" Width="8" HorizontalAlignment="Center" VerticalAlignment="Stretch" Background="Transparent" Cursor="SizeWE"/>
+
+                        <!-- Column 2: Lyric Translate -->
+                        <Border x:Name="borderLyricCol2" Grid.Column="2" Background="#FFFFFF" BorderBrush="#E2E8F0" BorderThickness="1" CornerRadius="8">
+                            <Grid>
+                                <Grid.RowDefinitions>
+                                    <RowDefinition Height="Auto"/>
+                                    <RowDefinition Height="*"/>
+                                </Grid.RowDefinitions>
+                                <Border x:Name="headerLyricCol2" Grid.Row="0" Background="#ECFDF5" BorderBrush="#D1FAE5" BorderThickness="0,0,0,1" CornerRadius="7,7,0,0" Padding="12,8">
+                                    <DockPanel>
+                                        <StackPanel Orientation="Horizontal" DockPanel.Dock="Right" VerticalAlignment="Center">
+                                            <TextBlock x:Name="lblTranslateLines" Text="0 dòng" FontSize="11.5" Foreground="#64748B" VerticalAlignment="Center" Margin="0,0,6,0"/>
+                                            <Button Style="{StaticResource MiniIconButton}" Content="📋" Click="BtnCopyTranslate_Click" ToolTip="Sao chép khung này"/>
+                                            <Button Style="{StaticResource MiniIconButton}" Content="🗑️" Click="BtnClearTranslate_Click" ToolTip="Xóa nội dung khung này"/>
+                                        </StackPanel>
+                                        <StackPanel Orientation="Horizontal" VerticalAlignment="Center">
+                                            <Border Width="4" Height="16" CornerRadius="2" Background="#059669" Margin="0,0,8,0"/>
+                                            <TextBlock x:Name="lblHeaderCol2" Text="Lyric Translate" FontWeight="SemiBold" FontSize="13" Foreground="#065F46"/>
+                                        </StackPanel>
+                                    </DockPanel>
+                                </Border>
+                                <Grid Grid.Row="1">
+                                    <TextBox x:Name="txtLyricTranslate"
+                                             AcceptsReturn="True" AcceptsTab="True"
+                                             TextWrapping="Wrap"
+                                             VerticalScrollBarVisibility="Auto"
+                                             HorizontalScrollBarVisibility="Disabled"
+                                             BorderThickness="0"
+                                             Background="Transparent"
+                                             Foreground="#0F172A"
+                                             FontFamily="Segoe UI, Microsoft YaHei, PingFang SC, sans-serif"
+                                             FontSize="15"
+                                             Padding="14,12"
+                                             TextChanged="LyricTextBox_TextChanged"
+                                             ScrollViewer.ScrollChanged="LyricTextBox_ScrollChanged"/>
+                                    <TextBlock x:Name="placeholderTranslate"
+                                               Text="Dán hoặc nhập lyric Translate (Pinyin / dịch nghĩa...) tại đây..."
+                                               Foreground="#94A3B8" FontSize="14" FontStyle="Italic"
+                                               Margin="16,13,16,0" IsHitTestVisible="False" TextWrapping="Wrap"/>
+                                </Grid>
+                            </Grid>
+                        </Border>
+
+                        <!-- Splitter 2 -->
+                        <GridSplitter x:Name="lyricSplitter2" Grid.Column="3" Width="8" HorizontalAlignment="Center" VerticalAlignment="Stretch" Background="Transparent" Cursor="SizeWE"/>
+
+                        <!-- Column 3: Lyric Vietnamese -->
+                        <Border x:Name="borderLyricCol3" Grid.Column="4" Background="#FFFFFF" BorderBrush="#E2E8F0" BorderThickness="1" CornerRadius="8">
+                            <Grid>
+                                <Grid.RowDefinitions>
+                                    <RowDefinition Height="Auto"/>
+                                    <RowDefinition Height="*"/>
+                                </Grid.RowDefinitions>
+                                <Border x:Name="headerLyricCol3" Grid.Row="0" Background="#FFF1F2" BorderBrush="#FFE4E6" BorderThickness="0,0,0,1" CornerRadius="7,7,0,0" Padding="12,8">
+                                    <DockPanel>
+                                        <StackPanel Orientation="Horizontal" DockPanel.Dock="Right" VerticalAlignment="Center">
+                                            <TextBlock x:Name="lblVietnameseLines" Text="0 dòng" FontSize="11.5" Foreground="#64748B" VerticalAlignment="Center" Margin="0,0,6,0"/>
+                                            <Button Style="{StaticResource MiniIconButton}" Content="📋" Click="BtnCopyVietnamese_Click" ToolTip="Sao chép khung này"/>
+                                            <Button Style="{StaticResource MiniIconButton}" Content="🗑️" Click="BtnClearVietnamese_Click" ToolTip="Xóa nội dung khung này"/>
+                                        </StackPanel>
+                                        <StackPanel Orientation="Horizontal" VerticalAlignment="Center">
+                                            <Border Width="4" Height="16" CornerRadius="2" Background="#E11D48" Margin="0,0,8,0"/>
+                                            <TextBlock x:Name="lblHeaderCol3" Text="Lyric Vietnamese" FontWeight="SemiBold" FontSize="13" Foreground="#881337"/>
+                                        </StackPanel>
+                                    </DockPanel>
+                                </Border>
+                                <Grid Grid.Row="1">
+                                    <TextBox x:Name="txtLyricVietnamese"
+                                             AcceptsReturn="True" AcceptsTab="True"
+                                             TextWrapping="Wrap"
+                                             VerticalScrollBarVisibility="Auto"
+                                             HorizontalScrollBarVisibility="Disabled"
+                                             BorderThickness="0"
+                                             Background="Transparent"
+                                             Foreground="#0F172A"
+                                             FontFamily="Segoe UI, Microsoft YaHei, PingFang SC, sans-serif"
+                                             FontSize="15"
+                                             Padding="14,12"
+                                             TextChanged="LyricTextBox_TextChanged"
+                                             ScrollViewer.ScrollChanged="LyricTextBox_ScrollChanged"/>
+                                    <TextBlock x:Name="placeholderVietnamese"
+                                               Text="Dán hoặc nhập lyric tiếng Việt tại đây..."
+                                               Foreground="#94A3B8" FontSize="14" FontStyle="Italic"
+                                               Margin="16,13,16,0" IsHitTestVisible="False" TextWrapping="Wrap"/>
+                                </Grid>
+                            </Grid>
+                        </Border>
+                    </Grid>
+                </Grid>
+            </Grid>
+        </Grid>
+
+        <!-- Bottom Status Bar -->
+        <Border Grid.Row="2" Background="#FFFFFF" BorderBrush="#E5E7EB" BorderThickness="0,1,0,0" Padding="12,4">
+            <DockPanel LastChildFill="False">
+                <TextBlock x:Name="lblFilePath" Text="Sẵn sàng. Kéo thả file .md vào đây để xem." FontSize="12" Foreground="#64748B" DockPanel.Dock="Left" TextTrimming="CharacterEllipsis" MaxWidth="700"/>
+                <StackPanel Orientation="Horizontal" DockPanel.Dock="Right">
+                    <TextBlock x:Name="lblFileInfo" Text="" FontSize="12" Foreground="#64748B" Margin="16,0,0,0"/>
+                    <TextBlock Text="UTF-8" FontSize="12" Foreground="#64748B" Margin="16,0,0,0"/>
+                </StackPanel>
+            </DockPanel>
+        </Border>
+    </Grid>
+</Window>

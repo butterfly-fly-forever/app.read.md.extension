@@ -1,0 +1,25 @@
+# Build & Publish outputs
+bin/
+obj/
+dist/
+out/
+
+# Visual Studio / IDE files
+.vs/
+.vscode/
+.idea/
+*.user
+*.suo
+*.userosscache
+*.sln.docstates
+*.cache
+
+# Runtime / Crash logs
+crash.log
+startup_error.log
+*.log
+
+# OS generated files
+Thumbs.db
+Desktop.ini
+.DS_Store
